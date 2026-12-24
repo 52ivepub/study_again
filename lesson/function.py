@@ -29,4 +29,3 @@ def check_age(age):
 
 print(check_age(19))
 
-# 1.59.00
