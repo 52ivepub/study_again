@@ -1,9 +1,11 @@
-from fastapi import  FastAPI
+# 4.48.51
+
+from fastapi import  FastAPI, status
 from pydantic import  BaseModel
 from uuid import  uuid4
 from fastapi.middleware.cors import CORSMiddleware
 # npm start
-# uvicorn main:app --port  8000 --reload
+# uvicorn main:app --port  8080 --reload
 
 
 app = FastAPI()
@@ -26,22 +28,34 @@ class TaskSchema(BaseModel):
     title:str
     completed: bool
 
+class CategoriesSchema(BaseModel):
+    id: str
+    name: str
 
 class TaskCreateSchema(BaseModel):
     title: str
+
+class CategoriesCreateSchema(BaseModel):
+    name: str
 
 class TaskUpdateSchema(BaseModel):
     title: str | None = None
     completed: bool | None = None
 
+class CategoryUpdateSchema(BaseModel):
+    name: str | None = None
+
+
 tasks: list[TaskSchema] = []
+categories: list[CategoriesSchema] = []
+
 
 @app.get('/tasks')
 def read_tasks() -> list[TaskSchema]:
     return tasks
 
 
-@app.post('/tasks')
+@app.post('/tasks', status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreateSchema) -> TaskSchema:
     new_task = TaskSchema(id=str(uuid4()), title=payload.title, completed=False)
     tasks.append(new_task)
@@ -49,10 +63,72 @@ def create_task(payload: TaskCreateSchema) -> TaskSchema:
 
 @app.patch('/tasks/{task_id}')
 def update_task(task_id: str, payload: TaskUpdateSchema):
-    for task in tasks:
-        if task.id == task.id:
+     for task in tasks:
+        if task.id == task_id:
             if payload.title:
                 task.title = payload.title
             if payload.completed is not None:
                 task.completed = payload.completed
             return  task
+
+
+
+@app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_task(task_id):
+    for task in tasks:
+        if task.id == task_id:
+            tasks.remove(task)
+
+
+@app.get('/categories')
+def read_categories() -> list[CategoriesSchema]:
+    return categories
+
+
+@app.post('/categories', status_code=status.HTTP_201_CREATED)
+def create_category(payload: CategoriesCreateSchema) -> CategoriesSchema:
+    new_category = CategoriesSchema(id=str(uuid4()), name=payload.name)
+    categories.append(new_category)
+    return new_category
+
+
+@app.patch('/categories/{category_id}')
+def update_task(category_id: str, payload: CategoriesCreateSchema):
+     for category in categories:
+        if category.id == category_id:
+            if payload.name:
+                category.name = payload.name
+            return category
+
+
+@app.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_category(category_id: str):
+    for category in categories:
+        if category.id == category_id:
+            categories.remove(category)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
