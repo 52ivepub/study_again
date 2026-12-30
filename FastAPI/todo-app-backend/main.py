@@ -1,12 +1,26 @@
 # 4.48.51
 
-from fastapi import  FastAPI, status
-from pydantic import  BaseModel
-from uuid import  uuid4
+from fastapi import FastAPI, status
+from pydantic import BaseModel
+from uuid import uuid4
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column
+
 # npm start
 # uvicorn main:app --port  8080 --reload
+# pip install "psycopg[binary]" SQLAlchemy
 
+DATABASE_URL = "postgresql+psycopg://postgres:admin@127.0.0.1:5432/postgres"
+engine = create_engine(url=DATABASE_URL)
+Sessionlocal = sessionmaker(bind=engine)
+
+class Base(DeclarativeBase):
+    id: Mapped[str] = mapped_column(primary_key=True, default=lambda : str(uuid4()))
+
+
+class TaskORM(Base):
+    pass
 
 app = FastAPI()
 
@@ -17,33 +31,39 @@ app.add_middleware(
 )
 
 
-
-# @app.get('/')
-# def read_base_page():
-#     return {"message": "hello world"}
+@app.get('/')
+def read_base_page():
+    return {"message": "hello world"}
 
 
 class TaskSchema(BaseModel):
     id: str
-    title:str
+    title: str
     completed: bool
+
 
 class CategoriesSchema(BaseModel):
     id: str
     name: str
+    completed: bool
+
 
 class TaskCreateSchema(BaseModel):
     title: str
 
+
 class CategoriesCreateSchema(BaseModel):
     name: str
+
 
 class TaskUpdateSchema(BaseModel):
     title: str | None = None
     completed: bool | None = None
 
+
 class CategoryUpdateSchema(BaseModel):
     name: str | None = None
+    completed: bool | None = None
 
 
 tasks: list[TaskSchema] = []
@@ -61,16 +81,16 @@ def create_task(payload: TaskCreateSchema) -> TaskSchema:
     tasks.append(new_task)
     return new_task
 
+
 @app.patch('/tasks/{task_id}')
 def update_task(task_id: str, payload: TaskUpdateSchema):
-     for task in tasks:
+    for task in tasks:
         if task.id == task_id:
             if payload.title:
                 task.title = payload.title
             if payload.completed is not None:
                 task.completed = payload.completed
-            return  task
-
+            return task
 
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -87,18 +107,21 @@ def read_categories() -> list[CategoriesSchema]:
 
 @app.post('/categories', status_code=status.HTTP_201_CREATED)
 def create_category(payload: CategoriesCreateSchema) -> CategoriesSchema:
-    new_category = CategoriesSchema(id=str(uuid4()), name=payload.name)
+    new_category = CategoriesSchema(id=str(uuid4()), name=payload.name, completed=False)
     categories.append(new_category)
     return new_category
 
 
 @app.patch('/categories/{category_id}')
-def update_task(category_id: str, payload: CategoriesCreateSchema):
-     for category in categories:
+def update_task(category_id: str, payload: CategoryUpdateSchema):
+    for category in categories:
         if category.id == category_id:
             if payload.name:
                 category.name = payload.name
-            return category
+                if payload.completed is not None:
+                    category.completed = payload.completed
+
+                return category
 
 
 @app.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -106,29 +129,3 @@ def delete_category(category_id: str):
     for category in categories:
         if category.id == category_id:
             categories.remove(category)
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
