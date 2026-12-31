@@ -12,3 +12,5 @@ sudo docker run --name pg-container -e POSTGRES_PASSWORD=admin -d -p 5432:5432 p
 sudo docker rm -f pg-container / удалить контейнер
 
 pip install "psycopg[binary]" SQLAlchemy
+
+docker exec -it pg-container psql -U postgres - интерактивно посмотреть базу данных

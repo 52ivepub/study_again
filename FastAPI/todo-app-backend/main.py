@@ -1,11 +1,12 @@
 # 4.48.51
+from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, status, Depends
 from pydantic import BaseModel
 from uuid import uuid4
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker, DeclarativeBase, Mapped, mapped_column, Session
 
 # npm start
 # uvicorn main:app --port  8080 --reload
@@ -20,9 +21,19 @@ class Base(DeclarativeBase):
 
 
 class TaskORM(Base):
-    pass
+    __tablename__ = 'tasks'
 
-app = FastAPI()
+    title: Mapped[str]
+    completed: Mapped[bool] = mapped_column(default=False)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
+
+
+
+app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -70,20 +81,33 @@ tasks: list[TaskSchema] = []
 categories: list[CategoriesSchema] = []
 
 
+
+def get_db():
+    db = Sessionlocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def task_orm_to_model(task_orm: TaskORM) -> TaskSchema:
+    return TaskSchema(id=task_orm.id, title=task_orm.title, completed=task_orm.completed)
+
 @app.get('/tasks')
-def read_tasks() -> list[TaskSchema]:
+def read_tasks(db: Session = Depends(get_db)) -> list[TaskSchema]:
+    db.scalars(select(TaskORM)).all()
     return tasks
 
 
 @app.post('/tasks', status_code=status.HTTP_201_CREATED)
-def create_task(payload: TaskCreateSchema) -> TaskSchema:
+def create_task(payload: TaskCreateSchema, db: Session = Depends(get_db)) -> TaskSchema:
     new_task = TaskSchema(id=str(uuid4()), title=payload.title, completed=False)
     tasks.append(new_task)
     return new_task
 
 
 @app.patch('/tasks/{task_id}')
-def update_task(task_id: str, payload: TaskUpdateSchema):
+def update_task(task_id: str, payload: TaskUpdateSchema, db: Session = Depends(get_db)):
     for task in tasks:
         if task.id == task_id:
             if payload.title:
@@ -94,7 +118,7 @@ def update_task(task_id: str, payload: TaskUpdateSchema):
 
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(task_id):
+def delete_task(task_id, db: Session = Depends(get_db)):
     for task in tasks:
         if task.id == task_id:
             tasks.remove(task)
