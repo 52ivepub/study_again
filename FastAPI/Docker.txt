@@ -11,6 +11,8 @@ Doker - упаковать приложение со всем необходим
 sudo docker run --name pg-container -e POSTGRES_PASSWORD=admin -d -p 5432:5432 postgres
 (name имя контейнера -e переменная  -p порт -d в фоновом режиме )
 
+sudo docker run --name pg-container -e POSTGRES_PASSWORD=admin -d -p 5432:5432 -v pgdata:/var/lib/postgresql postgres
+
 sudo docker rm -f pg-container / удалить контейнер
 
 pip install "psycopg[binary]" SQLAlchemy
