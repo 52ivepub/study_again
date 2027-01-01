@@ -26,6 +26,8 @@ class TaskORM(Base):
     title: Mapped[str]
     completed: Mapped[bool] = mapped_column(default=False)
 
+
+# Создает таблицу
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
@@ -77,7 +79,7 @@ class CategoryUpdateSchema(BaseModel):
     completed: bool | None = None
 
 
-tasks: list[TaskSchema] = []
+
 categories: list[CategoriesSchema] = []
 
 
@@ -93,35 +95,37 @@ def get_db():
 def task_orm_to_model(task_orm: TaskORM) -> TaskSchema:
     return TaskSchema(id=task_orm.id, title=task_orm.title, completed=task_orm.completed)
 
+
 @app.get('/tasks')
 def read_tasks(db: Session = Depends(get_db)) -> list[TaskSchema]:
-    db.scalars(select(TaskORM)).all()
-    return tasks
+    tasks_from_db = db.scalars(select(TaskORM)).all()
+    return [task_orm_to_model(task) for task in tasks_from_db]
 
 
 @app.post('/tasks', status_code=status.HTTP_201_CREATED)
 def create_task(payload: TaskCreateSchema, db: Session = Depends(get_db)) -> TaskSchema:
-    new_task = TaskSchema(id=str(uuid4()), title=payload.title, completed=False)
-    tasks.append(new_task)
-    return new_task
-
+    new_task = TaskORM(title=payload.title, completed=False)
+    db.add(new_task)
+    db.commit()
+    return  task_orm_to_model(new_task)
 
 @app.patch('/tasks/{task_id}')
 def update_task(task_id: str, payload: TaskUpdateSchema, db: Session = Depends(get_db)):
-    for task in tasks:
-        if task.id == task_id:
-            if payload.title:
-                task.title = payload.title
-            if payload.completed is not None:
-                task.completed = payload.completed
-            return task
+    task_for_update = db.get(TaskORM, task_id)
+    if payload.title:
+        task_for_update.title = payload.title
+    if payload.completed:
+        task_for_update.completed = payload.completed
+
+    db.commit()
+    return task_for_update
 
 
 @app.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(task_id, db: Session = Depends(get_db)):
-    for task in tasks:
-        if task.id == task_id:
-            tasks.remove(task)
+    task_for_delete = db.get(TaskORM, task_id)
+    db.delete(task_for_delete)
+    db.commit()
 
 
 @app.get('/categories')
@@ -137,7 +141,7 @@ def create_category(payload: CategoriesCreateSchema) -> CategoriesSchema:
 
 
 @app.patch('/categories/{category_id}')
-def update_task(category_id: str, payload: CategoryUpdateSchema):
+def update_categories(category_id: str, payload: CategoryUpdateSchema):
     for category in categories:
         if category.id == category_id:
             if payload.name:
