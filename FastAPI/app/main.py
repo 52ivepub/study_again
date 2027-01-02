@@ -2,10 +2,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, status, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
-from sqlalchemy.orm import Mapped, mapped_column, Session
+from sqlalchemy.orm import Session
 from models.base import Base
-from db.session import engine
-from schemas.task import TaskSchema
+from db.session import engine, get_db
+from schemas.task import TaskSchema, TaskUpdateSchema, TaskCreateSchema
+from models.task import TaskORM
+
 
 
 # npm start
