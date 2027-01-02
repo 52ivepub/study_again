@@ -18,3 +18,7 @@ sudo docker rm -f pg-container / удалить контейнер
 pip install "psycopg[binary]" SQLAlchemy
 
 docker exec -it pg-container psql -U postgres - интерактивно посмотреть базу данных
+
+sudo docker start pg-container
+
+sudo systemctl enable docker
